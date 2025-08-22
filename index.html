@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Love-Press</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Heart shape */
+    .heart {
+      position: relative;
+      width: 88px; height: 88px;
+      transform: rotate(-45deg) scale(1);
+      background: #ef4444; /* red-500 */
+      filter: drop-shadow(0 8px 12px rgba(0,0,0,.25));
+      cursor: pointer;
+    }
+    .heart::before,
+    .heart::after {
+      content: "";
+      position: absolute;
+      width: 88px; height: 88px;
+      background: #ef4444;
+      border-radius: 50%;
+    }
+    .heart::before { top: -44px; left: 0; }
+    .heart::after  { top: 0; left: 44px; }
+
+    /* Pop animation (plays only after user taps the heart) */
+    @keyframes popIn {
+      0% { transform: rotate(-45deg) scale(0); }
+      70% { transform: rotate(-45deg) scale(1.15); }
+      100% { transform: rotate(-45deg) scale(1); }
+    }
+    .popIn { animation: popIn 450ms ease-out forwards; }
+
+    /* Burst particles */
+    @keyframes fly {
+      0% { transform: translate(0,0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(.6); opacity: 0; }
+    }
+    .particle {
+      position: absolute; width: 14px; height: 14px; background: #f43f5e; /* rose-500 */
+      transform: rotate(-45deg);
+      border-radius: 2px;
+      pointer-events: none;
+      animation: fly 800ms ease-out forwards;
+    }
+    .particle::before, .particle::after {
+      content: ""; position: absolute; width: 14px; height: 14px; background: #f43f5e; border-radius: 50%;
+    }
+    .particle::before { top: -7px; left: 0; }
+    .particle::after { left: 7px; top: 0; }
+
+    /* Flowers fall */
+    @keyframes fall {
+      0% { transform: translateY(-120%) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      100% { transform: translateY(110vh) rotate(360deg); opacity: 0; }
+    }
+    .flower {
+      position: fixed; top: -10vh; font-size: 28px; line-height: 1; pointer-events: none; will-change: transform, opacity;
+      animation: fall var(--dur) linear forwards;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,.2));
+    }
+
+    /* Cute pulsing ring when heart bursts */
+    @keyframes ring {
+      0% { transform: scale(.2); opacity: .6; }
+      80% { opacity: 0; }
+      100% { transform: scale(3); opacity: 0; }
+    }
+    .ring {
+      position: absolute; inset: 0; margin: auto; width: 120px; height: 120px; border: 4px solid #fb7185; border-radius: 9999px;
+      animation: ring 700ms ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-pink-50 via-rose-50 to-fuchsia-100 text-slate-800">
+  <main class="flex min-h-screen items-center justify-center p-6">
+    <div class="w-full max-w-md">
+      <div class="rounded-2xl bg-white/80 ring-1 ring-rose-200 shadow-xl p-8 text-center">
+        <h1 class="text-2xl font-black tracking-tight text-rose-600">A Tiny Page of Tender Chaos</h1>
+        <p class="mt-2 text-sm text-slate-600">press the button and follow the vibes , I bet you won't regret ✨</p>
+
+        <!-- CTA stage: button -> heart -> download (all in the same place) -->
+        <div id="ctaStage" class="mt-6 flex items-center justify-center">
+          <button id="pressBtn" class="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-rose-500 to-fuchsia-500 px-6 py-3 text-white font-semibold shadow-lg hover:scale-[1.02] active:scale-95 transition">
+            press this
+          </button>
+        </div>
+
+        <p class="mt-4 text-xs text-slate-500"> Password is mystery , you need to pay something to get the password.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal (reusable) -->
+  <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center p-6">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" data-close></div>
+    <div class="relative w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-rose-200">
+      <div class="p-6">
+        <div class="flex items-start gap-3">
+          <div class="h-10 w-10 grid place-items-center rounded-full bg-rose-100 text-rose-600">💌</div>
+          <div>
+            <h2 id="modalTitle" class="text-lg font-bold text-rose-600">Hi there!</h2>
+            <p id="modalText" class="mt-1 text-slate-700">press it again with love</p>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-3">
+          <button class="rounded-xl px-4 py-2 text-slate-500 hover:bg-slate-100" data-close>close</button>
+          <button id="modalConfirm" class="rounded-xl bg-rose-500 px-4 py-2 font-semibold text-white shadow hover:bg-rose-600 active:scale-95 transition">okay 💖</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pressBtn = document.getElementById('pressBtn');
+    const ctaStage = document.getElementById('ctaStage');
+    const modal = document.getElementById('modal');
+    const modalText = document.getElementById('modalText');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalConfirm = document.getElementById('modalConfirm');
+
+    function openModal(message, title = 'One more thing…') {
+      if (message) modalText.textContent = message;
+      modalTitle.textContent = title;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Step 1: replace button with heart and show the "press it again with love" modal
+    pressBtn.addEventListener('click', () => {
+      // Replace the button with a static heart in the same spot
+      ctaStage.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'relative h-[140px] w-[140px] grid place-items-center';
+      const heart = document.createElement('div');
+      heart.className = 'heart'; // static for now (no animation)
+      wrap.appendChild(heart);
+      ctaStage.appendChild(wrap);
+
+      // Show guidance modal
+      openModal('press it again with love');
+
+      // Countdown + burst will happen when the heart is tapped
+      const handleStart = () => startCountdownThenBurst(heart, wrap);
+      heart.addEventListener('touchstart', handleStart, { once: true, passive: true });
+      heart.addEventListener('click', handleStart, { once: true });
+    }, { once: true });
+
+    // Close modal handlers
+    modal.addEventListener('click', (e) => { if (e.target.hasAttribute('data-close')) closeModal(); });
+    modalConfirm.addEventListener('click', closeModal);
+
+    function startCountdownThenBurst(heart, wrap) {
+      // Display a centered pink countdown overlay for 5 seconds
+      const overlay = document.createElement('div');
+      overlay.className = 'fixed inset-0 z-40 grid place-items-center pointer-events-none';
+      const badge = document.createElement('div');
+      badge.className = 'rounded-full bg-rose-500 text-white w-20 h-20 grid place-items-center text-3xl font-black shadow-lg ring-2 ring-white';
+      let i = 5;
+      badge.textContent = i;
+      overlay.appendChild(badge);
+      document.body.appendChild(overlay);
+
+      const tick = setInterval(() => {
+        i -= 1;
+        if (i <= 0) {
+          clearInterval(tick);
+          overlay.remove();
+          // Now play heart pop then burst
+          heart.classList.add('popIn');
+          setTimeout(() => burst(heart, wrap), 520);
+        } else {
+          badge.textContent = i;
+        }
+      }, 1000);
+    }
+
+    function burst(heart, wrap) {
+      // ring effect
+      const ring = document.createElement('div');
+      ring.className = 'ring';
+      wrap.appendChild(ring);
+
+      const count = 18;
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const angle = (Math.PI * 2) * (i / count) + (Math.random() * 0.4 - 0.2);
+        const dist = 80 + Math.random() * 40;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist;
+        p.style.setProperty('--dx', dx + 'px');
+        p.style.setProperty('--dy', dy + 'px');
+        p.style.left = '50%';
+        p.style.top = '50%';
+        p.style.transform = 'translate(-50%, -50%)';
+        wrap.appendChild(p);
+        p.addEventListener('animationend', () => p.remove());
+      }
+
+      // hide the main heart
+      heart.style.opacity = '0';
+      heart.style.transform = 'rotate(-45deg) scale(0.6)';
+
+      // After burst, reveal download button in the same spot
+      setTimeout(() => {
+        ctaStage.innerHTML = '';
+        const a = document.createElement('a');
+        a.textContent = 'Download surprise';
+        a.href = './your-file.pdf'; // <-- replace with your actual PDF path/file name
+        a.download = '';
+        a.className = 'inline-flex items-center justify-center rounded-2xl border border-rose-200 bg-white px-5 py-3 font-semibold text-rose-600 shadow hover:bg-rose-50 active:scale-95 transition';
+        ctaStage.appendChild(a);
+
+        a.addEventListener('click', () => {
+          flowerShower(36, 1800);
+          openModal('Hold on your seat there is a message which drives you crazy', 'Wait for it…');
+        });
+      }, 820);
+    }
+
+    // Flower shower on demand
+    function flowerShower(n = 24, duration = 2000) {
+      for (let i = 0; i < n; i++) {
+        const f = document.createElement('div');
+        f.className = 'flower';
+        f.textContent = Math.random() < 0.5 ? '🌸' : '🌺';
+        const left = Math.random() * 100; // vw
+        const delay = Math.random() * 300; // ms stagger
+        const dur = 1.2 + Math.random() * 1.4; // seconds
+        f.style.left = left + 'vw';
+        f.style.animationDelay = delay + 'ms';
+        f.style.setProperty('--dur', dur + 's');
+        document.body.appendChild(f);
+        setTimeout(() => f.remove(), (dur * 1000) + delay + 200);
+      }
+    }
+  </script>
+</body>
+</html>
